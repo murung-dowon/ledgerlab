@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.ac.hufs.ledgerlab.ledger.LedgerMapper">
+
+	<sql id="columns">
+		ledger_id, tx_id, account_id, business_date, entry_type, asset_code, amount,
+		order_id, reversal_of, memo, created_at
+	</sql>
+
+	<select id="nextTxId" resultType="long">
+		SELECT nextval('ledger_tx_seq')
+	</select>
+
+	<insert id="insert" useGeneratedKeys="true" keyProperty="ledgerId" keyColumn="ledger_id">
+		INSERT INTO ledger (tx_id, account_id, business_date, entry_type, asset_code, amount,
+		                    order_id, reversal_of, memo)
+		VALUES (#{txId}, #{accountId}, #{businessDate}, #{entryType}, #{assetCode}, #{amount},
+		        #{orderId}, #{reversalOf}, #{memo})
+	</insert>
+
+	<select id="findByTxId" resultType="kr.ac.hufs.ledgerlab.ledger.LedgerEntry">
+		SELECT <include refid="columns"/>
+		FROM ledger
+		WHERE tx_id = #{txId}
+		ORDER BY ledger_id
+	</select>
+
+	<select id="findRecentByAccount" resultType="kr.ac.hufs.ledgerlab.ledger.LedgerEntry">
+		SELECT <include refid="columns"/>
+		FROM ledger
+		WHERE account_id = #{accountId}
+		ORDER BY ledger_id DESC
+		LIMIT #{limit}
+	</select>
+
+	<select id="sumByAccountAndAsset" resultType="long">
+		SELECT COALESCE(SUM(amount), 0)
+		FROM ledger
+		WHERE account_id = #{accountId}
+		  AND asset_code = #{assetCode}
+	</select>
+
+</mapper>
