@@ -8,8 +8,28 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ledgerlab
+          POSTGRES_USER: ledgerlab
+          POSTGRES_PASSWORD: ledgerlab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ledgerlab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Apply schema
+        env:
+          PGPASSWORD: ledgerlab
+        run: |
+          psql -h localhost -U ledgerlab -d ledgerlab -v ON_ERROR_STOP=1 -f db/01_schema.sql
+          psql -h localhost -U ledgerlab -d ledgerlab -v ON_ERROR_STOP=1 -f db/02_seed.sql
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
