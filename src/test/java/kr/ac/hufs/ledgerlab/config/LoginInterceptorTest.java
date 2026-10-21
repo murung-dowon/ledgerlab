@@ -3,7 +3,6 @@ package kr.ac.hufs.ledgerlab.config;
 
 import kr.ac.hufs.ledgerlab.ledger.LoginMember;
 import kr.ac.hufs.ledgerlab.ledger.SessionConst;
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -49,7 +48,7 @@ class LoginInterceptorTest {
     private MockHttpServletRequest requestAs(String role, String uri) {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", uri);
         req.getSession().setAttribute(SessionConst.LOGIN_MEMBER, new LoginMember(1L, "tester", "테스터", role, 1L));
-        
+
         return req;
     }
 }
