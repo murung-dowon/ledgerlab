@@ -15,4 +15,15 @@
 		WHERE account_id = #{accountId}
 	</update>
 
+	<insert id="insert" useGeneratedKeys="true" keyProperty="accountId" keyColumn="account_id">
+		INSERT INTO account (account_no, member_id)
+		VALUES (#{accountNo}, #{memberId})
+	</insert>
+
+	<select id="findByMemberId" resultType="kr.ac.hufs.ledgerlab.ledger.Account">
+		SELECT account_id, account_no, member_id, cash_balance, created_at
+		FROM account
+		WHERE member_id = #{memberId}
+	</select>
+
 </mapper>

@@ -7,6 +7,11 @@
 </head>
 <body class="container py-4">
 	<h1 class="h3">LedgerLab</h1>
+	<div th:with="me=${session.LOGIN_MEMBER}">
+		<span th:if="${me}" th:text="|${me.name()}님|"></span>
+		<form th:if="${me}" method="post" action="/logout" class="d-inline"><button class="btn btn-sm btn-outline-secondary">로그아웃</button></form>
+		<a th:unless="${me}" href="/login">로그인</a>
+	</div>
 	<p class="text-muted">DB 연결 확인: 종목 <span th:text="${#lists.size(stocks)}">0</span>개</p>
 	<table class="table table-sm">
 		<thead><tr><th>코드</th><th>종목</th><th class="text-end">가격</th></tr></thead>
