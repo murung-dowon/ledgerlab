@@ -8,4 +8,10 @@
 		ORDER BY stock_code
 	</select>
 
+	<select id="findByCode" resultType="kr.ac.hufs.ledgerlab.ledger.Stock">
+		SELECT stock_code, stock_name, price, price_date
+		FROM stock
+		WHERE stock_code = #{stockCode}
+	</select>
+
 </mapper>
