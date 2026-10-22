@@ -12,4 +12,9 @@ public interface AccountMapper {
 	/** 예수금(운영 잔고)을 delta만큼 증감합니다. */
 	int addCash(@Param("accountId") long accountId, @Param("delta") long delta);
 
+	/** 계좌 생성. 실행 후 account.getAccountId()에 생성된 ID가 채워짐. */
+	int insert(Account account);
+
+	/** 회원의 계좌 조회. */
+	Account findByMemberId(Long memberId);
 }
