@@ -9,4 +9,6 @@ public interface StockMapper {
 
 	List<Stock> findAll();
 
+	/** 종목 코드로 조회. 없으면 null. */
+	Stock findByCode(String stockCode);
 }
