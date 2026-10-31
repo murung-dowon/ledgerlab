@@ -48,6 +48,8 @@
         <td th:switch="${e.entryType.name()}">
             <span th:case="'DEPOSIT'">입금</span>
             <span th:case="'WITHDRAW'">출금</span>
+            <span th:case="'BUY'">매수</span>
+            <span th:case="'SELL'">매도</span>
             <span th:case="*" th:text="${e.entryType}"></span>
         </td>
         <td th:text="${e.assetCode}"></td>
