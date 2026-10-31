@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 공통 상단 메뉴. 사용: <nav th:replace="~{fragments/nav :: nav('stocks')}"></nav> (home / stocks / account) -->
+<nav th:fragment="nav(active)" class="navbar navbar-expand bg-body-tertiary rounded mb-4 px-3"
+     th:with="me=${session.LOGIN_MEMBER}">
+    <a class="navbar-brand fw-bold" href="/">LedgerLab</a>
+    <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" th:classappend="${active == 'home'} ? 'active fw-semibold'" href="/">홈</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${active == 'stocks'} ? 'active fw-semibold'" href="/stocks">종목 · 주문</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${active == 'account'} ? 'active fw-semibold'" href="/account">내 계좌</a></li>
+    </ul>
+    <div class="d-flex align-items-center gap-2">
+        <th:block th:if="${me}">
+            <span class="small text-muted" th:text="|${me.name()}님|"></span>
+            <form method="post" action="/logout" class="m-0"><button class="btn btn-sm btn-outline-secondary">로그아웃</button></form>
+        </th:block>
+        <th:block th:unless="${me}">
+            <a class="btn btn-sm btn-outline-primary" href="/login">로그인</a>
+            <a class="btn btn-sm btn-primary" href="/signup">회원가입</a>
+        </th:block>
+    </div>
+</nav>
+</body>
+</html>
