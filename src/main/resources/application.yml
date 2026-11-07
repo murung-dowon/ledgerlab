@@ -6,6 +6,12 @@ spring:
     username: ${DB_USER:ledgerlab}
     password: ${DB_PASSWORD:ledgerlab}
 
+server:
+  servlet:
+    session:
+      # 세션 ID를 쿠키로만 주고받습니다. URL에 ;jsessionid가 붙으면 첫 로그인 직후 / 요청이 500이 납니다
+      tracking-modes: cookie
+
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
   configuration:

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.ac.hufs.ledgerlab.ledger.HoldingMapper">
+
+	<select id="findQuantity" resultType="long">
+		SELECT COALESCE(
+			(SELECT quantity FROM holding WHERE account_id = #{accountId} AND stock_code = #{stockCode}),
+			0)
+	</select>
+
+	<insert id="increase">
+		INSERT INTO holding (account_id, stock_code, quantity)
+		VALUES (#{accountId}, #{stockCode}, #{quantity})
+		ON CONFLICT (account_id, stock_code)
+		DO UPDATE SET quantity = holding.quantity + EXCLUDED.quantity,
+		              updated_at = now()
+	</insert>
+
+	<!-- 음수 행을 INSERT하면 ON CONFLICT 전에 CHECK(quantity >= 0)에 걸리므로 감소는 UPDATE로 처리합니다 -->
+	<update id="decrease">
+		UPDATE holding
+		SET quantity = quantity - #{quantity},
+		    updated_at = now()
+		WHERE account_id = #{accountId}
+		  AND stock_code = #{stockCode}
+	</update>
+
+</mapper>
