@@ -3,6 +3,8 @@ package kr.ac.hufs.ledgerlab.ledger;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 @Mapper
 public interface HoldingMapper {
 
@@ -17,4 +19,6 @@ public interface HoldingMapper {
 	int decrease(@Param("accountId") long accountId, @Param("stockCode") String stockCode,
 			@Param("quantity") long quantity);
 
+	/** 보유 종목 목록 (수량 0 제외, 종목명·평가금액 포함) */
+	List<HoldingView> findByAccount(long accountId);
 }

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>거래내역 - LedgerLab</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+</head>
+<body class="container py-4" style="max-width: 720px;">
+<nav th:replace="~{fragments/nav :: nav('history')}"></nav>
+<h1 class="h4 mb-3">거래내역</h1>
+
+<table class="table table-hover">
+    <thead>
+    <tr>
+        <th>영업일</th><th>유형</th><th>종목명</th><th>내용</th>
+        <th class="text-end">예수금 변동</th><th class="text-end">전표</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="h : ${histories}">
+        <td class="text-muted" th:text="${h.businessDate}"></td>
+        <td th:switch="${h.entryType.name()}">
+            <span th:case="'DEPOSIT'">입금</span>
+            <span th:case="'WITHDRAW'">출금</span>
+            <span th:case="'BUY'" class="text-danger fw-semibold">매수</span>
+            <span th:case="'SELL'" class="text-primary fw-semibold">매도</span>
+            <span th:case="*" th:text="${h.entryType}"></span>
+        </td>
+        <td>
+            <a th:if="${h.stockCode != null}" th:href="@{/stocks/{code}(code=${h.stockCode})}"
+               th:text="${h.stockName}"></a>
+            <span th:if="${h.stockCode == null}" class="text-muted">-</span>
+        </td>
+        <td>
+            <span th:if="${h.quantity != null and h.price != null}"
+                  th:text="|${#numbers.formatInteger(h.quantity > 0 ? h.quantity : -h.quantity, 1, 'COMMA')}주 × ${#numbers.formatInteger(h.price, 1, 'COMMA')}원|"></span>
+            <span th:if="${h.quantity == null}" class="text-muted">-</span>
+        </td>
+        <td class="text-end fw-semibold"
+            th:text="|${(h.cashAmount > 0 ? '+' : '') + #numbers.formatInteger(h.cashAmount, 1, 'COMMA')}원|"></td>
+        <td class="text-end text-muted" th:text="|#${h.txId}|"></td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(histories)}">
+        <td colspan="6" class="text-center text-muted">거래 내역이 없습니다.</td>
+    </tr>
+    </tbody>
+</table>
+<p class="text-muted small">원장 전표를 거래 단위로 묶어 최근 100건을 보여 줍니다. 예수금 변동을 모두 더하면 현재 예수금과 같습니다.</p>
+</body>
+</html>

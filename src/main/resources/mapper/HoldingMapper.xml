@@ -25,4 +25,15 @@
 		  AND stock_code = #{stockCode}
 	</update>
 
+	<!-- 잔고 조회: 보유 수량이 0인 행(전량 매도한 종목)은 빼고 종목명·현재가를 붙입니다 -->
+	<select id="findByAccount" resultType="kr.ac.hufs.ledgerlab.ledger.HoldingView">
+		SELECT h.stock_code, s.stock_name, h.quantity, s.price,
+		h.quantity * s.price AS eval_amount
+		FROM holding h
+		JOIN stock s ON s.stock_code = h.stock_code
+		WHERE h.account_id = #{accountId}
+		AND h.quantity > 0
+		ORDER BY h.stock_code
+	</select>
+
 </mapper>
