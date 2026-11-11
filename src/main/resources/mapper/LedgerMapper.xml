@@ -40,4 +40,29 @@
 		  AND asset_code = #{assetCode}
 	</select>
 
+	<!--
+		거래내역: 전표를 tx_id로 묶어 거래 1건 = 1줄로 만듭니다.
+		KRW 줄의 합 = 예수금 증감, 종목 줄의 합 = 수량 증감. 종목명은 stock, 체결가는 orders에서 붙입니다.
+	-->
+	<select id="findHistoryByAccount" resultType="kr.ac.hufs.ledgerlab.ledger.TradeHistory">
+		SELECT t.tx_id, t.business_date, t.entry_type, t.order_id, t.created_at, t.cash_amount, t.stock_code, s.stock_name, t.quantity, o.price
+		FROM (
+			SELECT tx_id,
+				MIN(business_date) AS business_date,
+				MIN(entry_type)    AS entry_type,
+				MAX(order_id)      AS order_id,
+				MIN(created_at)    AS created_at,
+				COALESCE(SUM(amount) FILTER (WHERE asset_code = 'KRW'), 0) AS cash_amount,
+				MAX(asset_code)    FILTER (WHERE asset_code != 'KRW')      AS stock_code,
+				SUM(amount)        FILTER (WHERE asset_code != 'KRW')      AS quantity
+			FROM ledger
+			WHERE account_id = #{accountId}
+			GROUP BY tx_id
+		) t
+		LEFT JOIN stock  s ON s.stock_code = t.stock_code
+		LEFT JOIN orders o ON o.order_id   = t.order_id
+		ORDER BY t.tx_id DESC
+		LIMIT #{limit}
+	</select>
+
 </mapper>
