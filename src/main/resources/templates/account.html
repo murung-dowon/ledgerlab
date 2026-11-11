@@ -16,12 +16,22 @@
     <span th:case="*" th:text="${error}"></span>
 </div>
 
-<div class="card mb-4">
+<div class="card mb-3">
     <div class="card-body">
         <div class="text-muted small">계좌번호 <span th:text="${account.accountNo}"></span></div>
-        <div class="fs-3 fw-bold">
-            <span th:text="${#numbers.formatInteger(account.cashBalance, 1, 'COMMA')}">0</span>원
-        </div>
+        <div class="text-muted small mt-2">총자산</div>
+        <div class="fs-2 fw-bold" th:text="|${#numbers.formatInteger(totalAsset, 1, 'COMMA')}원|">0원</div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6">
+        <div class="text-muted small">예수금</div>
+        <div class="fw-bold" th:text="|${#numbers.formatInteger(account.cashBalance, 1, 'COMMA')}원|"></div>
+    </div>
+    <div class="col-6">
+        <div class="text-muted small">주식 평가금액</div>
+        <div class="fw-bold" th:text="|${#numbers.formatInteger(stockValue, 1, 'COMMA')}원|"></div>
     </div>
 </div>
 
@@ -35,27 +45,49 @@
     <div class="col-md-6">
         <form method="post" action="/account/withdraw" class="input-group">
             <input type="number" name="amount" class="form-control" placeholder="출금액" min="1" max="100000000" required>
-            <button class="btn btn-outline-danger">출금</button>
+            <button class="btn btn-outline-secondary">출금</button>
         </form>
     </div>
 </div>
 
-<h2 class="h5">최근 원장 기록</h2>
-<table class="table table-sm">
+<h2 class="h5 mb-2">보유 종목</h2>
+<table class="table table-hover mb-4">
+    <thead><tr><th>종목명</th><th class="text-end">수량</th><th class="text-end">현재가</th><th class="text-end">평가금액</th></tr></thead>
+    <tbody>
+    <tr th:each="h : ${holdings}">
+        <td>
+            <a th:href="@{/stocks/{code}(code=${h.stockCode})}" th:text="${h.stockName}"></a>
+            <span class="text-muted small ms-1" th:text="${h.stockCode}"></span>
+        </td>
+        <td class="text-end" th:text="|${#numbers.formatInteger(h.quantity, 1, 'COMMA')}주|"></td>
+        <td class="text-end" th:text="|${#numbers.formatInteger(h.price, 1, 'COMMA')}원|"></td>
+        <td class="text-end fw-semibold" th:text="|${#numbers.formatInteger(h.evalAmount, 1, 'COMMA')}원|"></td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(holdings)}">
+        <td colspan="4" class="text-center text-muted">보유 종목이 없습니다. <a href="/stocks">종목 보러 가기</a></td>
+    </tr>
+    </tbody>
+</table>
+
+<div class="d-flex justify-content-between align-items-baseline mb-2">
+    <h2 class="h5 mb-0">최근 원장 기록</h2>
+    <a href="/account/history" class="small">전체 거래내역 →</a>
+</div>
+<table class="table table-hover">
     <thead><tr><th>영업일</th><th>유형</th><th>자산</th><th class="text-end">증감</th><th class="text-end">전표</th></tr></thead>
     <tbody>
     <tr th:each="e : ${entries}" th:classappend="${txId != null and e.txId == txId} ? 'table-warning'">
-        <td th:text="${e.businessDate}"></td>
+        <td class="text-muted" th:text="${e.businessDate}"></td>
         <td th:switch="${e.entryType.name()}">
             <span th:case="'DEPOSIT'">입금</span>
             <span th:case="'WITHDRAW'">출금</span>
-            <span th:case="'BUY'">매수</span>
-            <span th:case="'SELL'">매도</span>
+            <span th:case="'BUY'" class="text-danger">매수</span>
+            <span th:case="'SELL'" class="text-primary">매도</span>
             <span th:case="*" th:text="${e.entryType}"></span>
         </td>
         <td th:text="${e.assetCode}"></td>
-        <td class="text-end" th:classappend="${e.amount > 0} ? 'text-primary' : 'text-danger'"
-            th:text="${(e.amount > 0 ? '+' : '') + #numbers.formatInteger(e.amount, 1, 'COMMA')}"></td>
+        <td class="text-end"
+            th:text="|${(e.amount > 0 ? '+' : '') + #numbers.formatInteger(e.amount, 1, 'COMMA')}${e.assetCode == 'KRW' ? '원' : '주'}|"></td>
         <td class="text-end text-muted" th:text="|#${e.txId}|"></td>
     </tr>
     <tr th:if="${#lists.isEmpty(entries)}">
@@ -63,5 +95,6 @@
     </tr>
     </tbody>
 </table>
+<p class="text-muted small">평가금액은 현재가(영업일마다 갱신되는 고정 가격) 기준입니다. 방금 처리한 거래는 노란색으로 표시됩니다.</p>
 </body>
 </html>

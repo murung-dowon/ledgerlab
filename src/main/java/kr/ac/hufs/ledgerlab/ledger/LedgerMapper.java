@@ -21,4 +21,6 @@ public interface LedgerMapper {
 	/** 계좌·자산별 원장 합계. 운영 잔고와 같아야 합니다. */
 	long sumByAccountAndAsset(@Param("accountId") long accountId, @Param("assetCode") String assetCode);
 
+	/** 거래내역 (tx_id 단위로 묶음, 최신순) */
+	List<TradeHistory> findHistoryByAccount(@Param("accountId") long accountId, @Param("limit") int limit);
 }
