@@ -26,4 +26,14 @@
 		WHERE member_id = #{memberId}
 	</select>
 
+	<select id="findByAccountNo" resultType="kr.ac.hufs.ledgerlab.ledger.Account">
+		SELECT account_id, account_no, member_id, cash_balance, created_at
+		FROM account
+		WHERE account_no = #{accountNo}
+	</select>
+
+	<select id="count" resultType="long">
+		SELECT COUNT(*) FROM account
+	</select>
+
 </mapper>

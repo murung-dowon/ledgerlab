@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.ac.hufs.ledgerlab.batch.ReconMapper">
+
+	<!--
+		검산 쿼리.
+		  s: 그날 마감 때 저장한 확정 잔고 (운영 잔고의 사본)
+		  l: 그날까지 쌓인 원장을 계좌·자산별로 다시 합산한 값 (증거)
+		FULL OUTER JOIN으로 한쪽에만 있는 자산도 빠짐없이 대조합니다. 없는 쪽은 0으로 봅니다.
+		  예) 스냅샷에는 있는데 원장에 없음 = 원장 없이 잔고만 바뀜
+		      원장에는 있는데 스냅샷에 없음 = 잔고 반영이 빠짐 (전량 매도로 둘 다 0이면 일치)
+	-->
+	<insert id="insertRecon">
+		INSERT INTO recon_result (business_date, account_id, asset_code, ledger_qty, snapshot_qty, diff, matched, run_at)
+		SELECT #{businessDate},
+		       COALESCE(s.account_id, l.account_id),
+		       COALESCE(s.asset_code, l.asset_code),
+		       COALESCE(l.qty, 0),
+		       COALESCE(s.qty, 0),
+		       COALESCE(s.qty, 0) - COALESCE(l.qty, 0),
+		       COALESCE(s.qty, 0) = COALESCE(l.qty, 0),
+		       #{runAt}
+		FROM (
+			SELECT account_id, asset_code, quantity AS qty
+			FROM daily_balance
+			WHERE business_date = #{businessDate}
+		) s
+		FULL OUTER JOIN (
+			SELECT account_id, asset_code, SUM(amount) AS qty
+			FROM ledger
+			WHERE business_date &lt;= #{businessDate}
+			GROUP BY account_id, asset_code
+		) l
+		  ON l.account_id = s.account_id
+		 AND l.asset_code = s.asset_code
+	</insert>
+
+	<sql id="summaryColumns">
+		business_date, run_at,
+		COUNT(*)                            AS total,
+		COUNT(*) FILTER (WHERE NOT matched) AS mismatched
+	</sql>
+
+	<select id="findLatestSummary" resultType="kr.ac.hufs.ledgerlab.batch.ReconSummary">
+		SELECT <include refid="summaryColumns"/>
+		FROM recon_result
+		WHERE run_at = (
+			SELECT MAX(run_at) FROM recon_result
+			<if test="businessDate != null">WHERE business_date = #{businessDate}</if>
+		)
+		<if test="businessDate != null">AND business_date = #{businessDate}</if>
+		GROUP BY business_date, run_at
+	</select>
+
+	<select id="findRecentSummaries" resultType="kr.ac.hufs.ledgerlab.batch.ReconSummary">
+		SELECT <include refid="summaryColumns"/>
+		FROM recon_result
+		GROUP BY business_date, run_at
+		ORDER BY run_at DESC
+		LIMIT #{limit}
+	</select>
+
+	<select id="findResults" resultType="kr.ac.hufs.ledgerlab.batch.ReconResult">
+		SELECT r.recon_id, r.business_date, r.account_id, a.account_no, m.name AS member_name,
+		       r.asset_code, r.ledger_qty, r.snapshot_qty, r.diff, r.matched, r.run_at
+		FROM recon_result r
+		JOIN account a ON a.account_id = r.account_id
+		JOIN member  m ON m.member_id  = a.member_id
+		WHERE r.run_at = #{runAt}
+		<if test="mismatchedOnly">AND NOT r.matched</if>
+		ORDER BY r.matched, a.account_no, r.asset_code
+	</select>
+
+</mapper>
