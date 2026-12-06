@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- 공통 상단 메뉴. 사용: <nav th:replace="~{fragments/nav :: nav('stocks')}"></nav> (home / stocks / account) -->
+<!-- 공통 상단 메뉴. 사용: <nav th:replace="~{fragments/nav :: nav('stocks')}"></nav> (home / stocks / account / history / admin) -->
 <nav th:fragment="nav(active)" class="navbar navbar-expand bg-body-tertiary rounded mb-4 px-3"
      th:with="me=${session.LOGIN_MEMBER}">
     <a class="navbar-brand fw-bold" href="/">LedgerLab</a>
@@ -10,6 +10,7 @@
         <li class="nav-item"><a class="nav-link" th:classappend="${active == 'stocks'} ? 'active fw-semibold'" href="/stocks">종목 · 주문</a></li>
         <li class="nav-item"><a class="nav-link" th:classappend="${active == 'account'} ? 'active fw-semibold'" href="/account">내 계좌</a></li>
         <li class="nav-item"><a class="nav-link" th:classappend="${active == 'history'} ? 'active fw-semibold'" href="/account/history">거래내역</a></li>
+        <li class="nav-item" th:if="${me != null and me.role() == 'ADMIN'}"><a class="nav-link" th:classappend="${active == 'admin'} ? 'active fw-semibold'" href="/admin">운영자</a></li>
     </ul>
     <div class="d-flex align-items-center gap-2">
         <th:block th:if="${me}">

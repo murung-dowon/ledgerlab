@@ -11,6 +11,9 @@ server:
     session:
       # 세션 ID를 쿠키로만 주고받습니다. URL에 ;jsessionid가 붙으면 첫 로그인 직후 / 요청이 500이 납니다
       tracking-modes: cookie
+  tomcat:
+    # redirect를 상대 경로(/login)로 보냅니다. 프록시(HTTPS·다른 포트) 뒤에서 열어도 주소가 바뀌지 않습니다
+    use-relative-redirects: true
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
