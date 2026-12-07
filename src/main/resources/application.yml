@@ -11,6 +11,9 @@ server:
     session:
       # 세션 ID를 쿠키로만 주고받습니다. URL에 ;jsessionid가 붙으면 첫 로그인 직후 / 요청이 500이 납니다
       tracking-modes: cookie
+  tomcat:
+    # redirect를 상대 경로(/login)로 보냅니다. 프록시(HTTPS·다른 포트) 뒤에서 열어도 주소가 바뀌지 않습니다
+    use-relative-redirects: true
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
@@ -22,3 +25,6 @@ mybatis:
 ledgerlab:
   # 마감 이력이 없을 때 사용하는 첫 영업일
   initial-business-date: 2026-10-12
+  demo:
+    # 운영자 화면의 "장애 주입" 버튼. 원장 없이 예수금만 바꿔 검산이 불일치를 잡아내는지 시연합니다
+    fault-injection: true

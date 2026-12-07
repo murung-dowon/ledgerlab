@@ -59,3 +59,26 @@ public void withdraw(long accountId, long amount) {
 - 원장은 UPDATE·DELETE가 DB 트리거로 막혀 있습니다. 취소·정정도 새 전표로 쌓습니다.
 - 계좌·자산별 `SUM(ledger.amount)`는 항상 운영 잔고와 같아야 합니다. 이걸 대조하는 게 검산입니다.
 - 테스트 예시: `src/test/.../ledger/LedgerServiceTest.java` (`./gradlew test`, 로컬 DB 필요, 테스트 데이터는 롤백됨)
+
+## 마감 · 검산
+
+운영자(`admin`)로 로그인하면 상단 메뉴에 "운영자"가 표시됩니다. 대시보드(`/admin`)에서 마감과 검산을 실행합니다.
+
+| 단계 | URL | 처리 |
+|---|---|---|
+| 일마감 | `POST /admin/close` | 운영 잔고를 `daily_balance`에 저장하고 영업일을 하루 넘김 |
+| 검산 | `POST /admin/recon` | 마감일까지의 원장 합계와 `daily_balance`를 계좌·자산별로 대조해 `recon_result`에 저장 |
+| 검산 결과 | `GET /admin/recon?date=` | 불일치 계좌 목록 (전체 보기 가능) |
+
+- 마감은 `account`·`holding`·`daily_balance`를 잠근 상태로 실행합니다. 마감 중 들어온 거래는 마감이 끝난 뒤 다음 영업일로 기록됩니다.
+- 검산은 불일치를 자동으로 고치지 않습니다. 운영자가 원인을 확인할 수 있도록 결과만 남깁니다.
+- 검산 쿼리는 `mapper/ReconMapper.xml`의 `insertRecon`에 있습니다.
+
+### 시연 순서
+
+1. 회원으로 입금·매수합니다.
+2. 운영자 대시보드에서 마감 후 검산을 실행합니다. 결과는 전체 일치입니다.
+3. "시연용 장애 주입"에 회원 계좌번호와 금액(예: 10000)을 넣습니다. 원장 기록 없이 예수금만 바뀝니다.
+4. 다시 마감 후 검산을 실행합니다. 해당 계좌의 KRW가 차액 +10,000으로 검출됩니다.
+
+장애 주입은 `ledgerlab.demo.fault-injection: false`로 끕니다.
