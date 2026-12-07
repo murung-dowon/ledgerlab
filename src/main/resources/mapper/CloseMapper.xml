@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.ac.hufs.ledgerlab.batch.CloseMapper">
+
+	<!--
+		SHARE ROW EXCLUSIVE는 다른 트랜잭션의 UPDATE·INSERT(ROW EXCLUSIVE)와 충돌하고, 같은 모드끼리도 충돌합니다.
+		  - account·holding: 마감 동안 운영 잔고가 고정됩니다. 조회(SELECT)는 막지 않습니다.
+		  - daily_balance: 마감 두 개가 동시에 돌지 않습니다.
+		거래는 계좌를 FOR UPDATE로 잠근 뒤 잔고를 바꾸고 원장을 쓰기 때문에, 대기하던 거래는 마감이 끝난 뒤 다음 영업일로 기록됩니다.
+	-->
+	<update id="lockForClose">
+		LOCK TABLE daily_balance, account, holding IN SHARE ROW EXCLUSIVE MODE
+	</update>
+
+	<!-- 보유 수량 0인 종목은 저장하지 않습니다. 검산에서 스냅샷이 없는 자산은 0으로 봅니다 -->
+	<insert id="insertSnapshot">
+		INSERT INTO daily_balance (business_date, account_id, asset_code, quantity)
+		SELECT #{businessDate}, account_id, 'KRW', cash_balance
+		FROM account
+		UNION ALL
+		SELECT #{businessDate}, account_id, stock_code, quantity
+		FROM holding
+		WHERE quantity > 0
+	</insert>
+
+	<select id="existsSnapshot" resultType="boolean">
+		SELECT EXISTS (SELECT 1 FROM daily_balance WHERE business_date = #{businessDate})
+	</select>
+
+	<select id="findRecentCloses" resultType="kr.ac.hufs.ledgerlab.batch.CloseHistory">
+		SELECT business_date,
+		       COUNT(DISTINCT account_id) AS account_count,
+		       COUNT(*)                   AS row_count,
+		       MIN(created_at)            AS closed_at
+		FROM daily_balance
+		GROUP BY business_date
+		ORDER BY business_date DESC
+		LIMIT #{limit}
+	</select>
+
+</mapper>

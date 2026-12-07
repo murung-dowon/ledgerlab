@@ -17,4 +17,10 @@ public interface AccountMapper {
 
 	/** 회원의 계좌 조회. */
 	Account findByMemberId(Long memberId);
+
+	/** 계좌번호로 조회. 없으면 null */
+	Account findByAccountNo(String accountNo);
+
+	/** 전체 계좌 수 */
+	long count();
 }
