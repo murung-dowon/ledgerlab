@@ -71,4 +71,66 @@
 		ORDER BY r.matched, a.account_no, r.asset_code
 	</select>
 
+	<!--
+    원인 추적 (불일치 상세).
+    검산(insertRecon)은 처음부터 그날까지의 원장 합계와 비교하므로, 한 번 틀어진 잔고는 그 뒤 모든 날에 불일치로 남습니다.
+    그래서 마감일마다 "전날 확정 잔고 + 그날 원장 증감 = 그날 확정 잔고"인지 하루씩 다시 확인해 처음 어긋난 날을 찾습니다.
+      day_diff        = 확정 잔고 - (전날 확정 잔고 + 그날 원장 증감)   그날 새로 생긴 차이
+      cumulative_diff = 확정 잔고 - 그날까지 원장 누적 합계              검산 결과의 diff와 같은 값
+      closed      : 마감된 날짜 목록. 마감 안 된 오늘의 거래는 대상이 아닙니다
+      snapshot    : 날짜마다 이 계좌·자산의 확정 잔고. 행이 없으면 0 (전량 매도 등)
+      day_ledger  : 날짜마다 이 계좌·자산의 원장 증감
+      LAG         : 바로 앞 마감일의 확정 잔고
+      SUM() OVER  : 그날까지의 원장 누적 합계
+    거래도 잔고도 없는 날(계좌 개설 전 등)은 뺍니다.
+-->
+	<select id="findDailyTrace" resultType="kr.ac.hufs.ledgerlab.batch.ReconTrace">
+		WITH closed AS (
+			SELECT DISTINCT business_date
+			FROM daily_balance
+		),
+		snapshot AS (
+			SELECT c.business_date, COALESCE(b.quantity, 0) AS snapshot_qty
+			FROM closed c
+			LEFT JOIN daily_balance b
+				ON b.business_date = c.business_date
+				AND b.account_id    = #{accountId}
+				AND b.asset_code    = #{assetCode}
+		),
+		day_ledger AS (
+			SELECT business_date, SUM(amount) AS ledger_delta, COUNT(*) AS entry_count
+			FROM ledger
+			WHERE account_id = #{accountId}
+				AND asset_code = #{assetCode}
+			GROUP BY business_date
+		),
+		daily AS (
+			SELECT s.business_date,
+				s.snapshot_qty,
+				COALESCE(LAG(s.snapshot_qty) OVER (ORDER BY s.business_date), 0) AS prev_snapshot_qty,
+				COALESCE(d.ledger_delta, 0)                                       AS ledger_delta,
+				COALESCE(d.entry_count, 0)                                        AS entry_count,
+				SUM(COALESCE(d.ledger_delta, 0)) OVER (ORDER BY s.business_date)  AS ledger_qty
+			FROM snapshot s
+			LEFT JOIN day_ledger d ON d.business_date = s.business_date
+		)
+		SELECT business_date, prev_snapshot_qty, ledger_delta, entry_count, snapshot_qty,
+			snapshot_qty - (prev_snapshot_qty + ledger_delta) AS day_diff,
+			ledger_qty,
+			snapshot_qty - ledger_qty                         AS cumulative_diff
+		FROM daily
+		WHERE snapshot_qty != 0 OR prev_snapshot_qty != 0 OR ledger_delta != 0 OR ledger_qty != 0
+		ORDER BY business_date
+	</select>
+
+	<!-- 원인 추적: 처음 어긋난 날의 이 계좌·자산 원장 기록 -->
+	<select id="findDayEntries" resultType="kr.ac.hufs.ledgerlab.ledger.LedgerEntry">
+		SELECT ledger_id, tx_id, account_id, business_date, entry_type, asset_code, amount,	order_id, reversal_of, memo, created_at
+		FROM ledger
+		WHERE account_id    = #{accountId}
+			AND asset_code    = #{assetCode}
+			AND business_date = #{businessDate}
+		ORDER BY ledger_id
+	</select>
+
 </mapper>
