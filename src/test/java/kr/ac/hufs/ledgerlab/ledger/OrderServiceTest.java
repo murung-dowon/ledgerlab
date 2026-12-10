@@ -47,6 +47,9 @@ class OrderServiceTest {
 
 	@BeforeEach
 	void setUp() {
+		// 로컬 DB에서 가격을 갱신했어도 결과가 같도록 시드 가격으로 맞춥니다 (롤백됨)
+		jdbcTemplate.update("UPDATE stock SET price = ? WHERE stock_code = ?", PRICE, SAMSUNG);
+		jdbcTemplate.update("UPDATE stock SET price = 40000 WHERE stock_code = '035720'");
 		Long memberId = jdbcTemplate.queryForObject(
 				"INSERT INTO member (login_id, password, name) VALUES ('order-test', 'x', '테스트') RETURNING member_id",
 				Long.class);

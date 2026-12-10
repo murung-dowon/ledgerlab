@@ -83,6 +83,7 @@
             <span th:case="'WITHDRAW'">출금</span>
             <span th:case="'BUY'" class="text-danger">매수</span>
             <span th:case="'SELL'" class="text-primary">매도</span>
+            <span th:case="'ADJUST'">보정</span>
             <span th:case="*" th:text="${e.entryType}"></span>
         </td>
         <td th:text="${e.assetCode}"></td>

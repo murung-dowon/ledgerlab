@@ -3,8 +3,6 @@ package kr.ac.hufs.ledgerlab.web;
 import java.time.LocalDate;
 import java.util.List;
 
-import kr.ac.hufs.ledgerlab.batch.*;
-import kr.ac.hufs.ledgerlab.ledger.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,6 +11,22 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import kr.ac.hufs.ledgerlab.batch.CloseMapper;
+import kr.ac.hufs.ledgerlab.batch.CloseResult;
+import kr.ac.hufs.ledgerlab.batch.CloseService;
+import kr.ac.hufs.ledgerlab.batch.FaultInjectionService;
+import kr.ac.hufs.ledgerlab.batch.ReconMapper;
+import kr.ac.hufs.ledgerlab.batch.ReconResult;
+import kr.ac.hufs.ledgerlab.batch.ReconService;
+import kr.ac.hufs.ledgerlab.batch.ReconSummary;
+import kr.ac.hufs.ledgerlab.batch.ReconTrace;
+import kr.ac.hufs.ledgerlab.ledger.Account;
+import kr.ac.hufs.ledgerlab.ledger.AccountMapper;
+import kr.ac.hufs.ledgerlab.ledger.BusinessDateService;
+import kr.ac.hufs.ledgerlab.ledger.BusinessException;
+import kr.ac.hufs.ledgerlab.ledger.ErrorCode;
+import kr.ac.hufs.ledgerlab.ledger.PriceService;
 
 /**
  * 운영자 화면: 대시보드(마감·검산 버튼), 검산 결과·불일치 상세. /admin/**은 LoginInterceptor가 ADMIN만 통과시킵니다.
@@ -28,10 +42,12 @@ public class AdminController {
 	private final ReconMapper reconMapper;
 	private final AccountMapper accountMapper;
 	private final BusinessDateService businessDateService;
+	private final PriceService priceService;
 
 	public AdminController(CloseService closeService, ReconService reconService,
 			FaultInjectionService faultInjectionService, CloseMapper closeMapper, ReconMapper reconMapper,
-			AccountMapper accountMapper, BusinessDateService businessDateService) {
+			AccountMapper accountMapper, BusinessDateService businessDateService,
+			PriceService priceService) {
 		this.closeService = closeService;
 		this.reconService = reconService;
 		this.faultInjectionService = faultInjectionService;
@@ -39,6 +55,7 @@ public class AdminController {
 		this.reconMapper = reconMapper;
 		this.accountMapper = accountMapper;
 		this.businessDateService = businessDateService;
+		this.priceService = priceService;
 	}
 
 	/** 대시보드: 현재 영업일, 마지막 마감일, 계좌 수, 최근 검산 결과, 마감·검산 이력 */
@@ -52,6 +69,17 @@ public class AdminController {
 		model.addAttribute("recons", reconMapper.findRecentSummaries(5));
 		model.addAttribute("faultInjection", faultInjectionService.isEnabled());
 		return "admin/dashboard";
+	}
+
+	/** 종목 가격 갱신. 영업일마다 한 번만 바뀝니다. */
+	@PostMapping("/prices")
+	public String refreshPrices(RedirectAttributes ra) {
+		try {
+			ra.addFlashAttribute("message", String.format("종목 가격을 %s 기준으로 갱신했습니다.", priceService.refresh()));
+		} catch (BusinessException e) {
+			ra.addFlashAttribute("error", e.getErrorCode().name());
+		}
+		return "redirect:/admin";
 	}
 
 	/** 일마감. businessDate는 화면에 표시된 영업일로, 버튼을 두 번 눌러 이틀이 마감되는 것을 막습니다. */

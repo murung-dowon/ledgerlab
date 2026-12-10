@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>거래 - LedgerLab</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+</head>
+<body class="container py-4" style="max-width: 1200px;">
+<nav th:replace="~{fragments/nav :: nav('trade')}"></nav>
+
+<div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+<div th:if="${error}" class="alert alert-danger" th:switch="${error}">
+    <span th:case="'INSUFFICIENT_CASH'">예수금이 부족합니다. <a href="/account">입금하러 가기</a></span>
+    <span th:case="'INSUFFICIENT_QUANTITY'">보유 수량이 부족합니다.</span>
+    <span th:case="'INVALID_INPUT'">수량은 1주 이상으로 입력해 주세요.</span>
+    <span th:case="'STOCK_NOT_FOUND'">존재하지 않는 종목입니다.</span>
+    <span th:case="*" th:text="${error}"></span>
+</div>
+
+<div class="row g-4">
+    <section class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-baseline mb-2">
+            <h1 class="h5 mb-0">거래</h1>
+            <span class="small text-muted" th:text="|영업일 ${businessDate} · 계좌 ${account.accountNo}|"></span>
+        </div>
+        <p class="mb-3">
+            예수금 <strong class="fs-5" th:text="|${#numbers.formatInteger(account.cashBalance, 1, 'COMMA')}원|"></strong>
+            <a class="small ms-2" href="/account">입금·출금</a>
+        </p>
+        <table class="table align-middle">
+            <thead><tr><th>종목</th><th class="text-end">가격</th><th class="text-end">보유</th><th style="width: 230px;">주문</th></tr></thead>
+            <tbody>
+            <tr th:each="s : ${stocks}">
+                <td>
+                    <a th:href="@{/stocks/{code}(code=${s.stockCode})}" th:text="${s.stockName}"></a>
+                    <div class="text-muted small" th:text="${s.stockCode}"></div>
+                </td>
+                <td class="text-end text-nowrap" th:text="|${#numbers.formatInteger(s.price, 1, 'COMMA')}원|"></td>
+                <td class="text-end text-nowrap" th:with="qty=${holdings[s.stockCode]}"
+                    th:text="${qty == null} ? '-' : |${#numbers.formatInteger(qty, 1, 'COMMA')}주|"></td>
+                <td>
+                    <form method="post" action="/orders" class="input-group input-group-sm">
+                        <input type="hidden" name="stockCode" th:value="${s.stockCode}">
+                        <input type="number" name="quantity" class="form-control" value="1" min="1" required
+                               th:attr="aria-label=|${s.stockName} 주문 수량|">
+                        <button class="btn btn-danger" name="side" value="BUY">매수</button>
+                        <button class="btn btn-primary" name="side" value="SELL">매도</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="col-lg-5">
+        <div class="card border-primary">
+            <div class="card-body">
+                <h2 class="h5 mb-1">원장 패널</h2>
+                <p class="text-muted small">내 거래가 원장에 기록된 모습입니다. 주문 1건은 예수금과 종목, 두 줄로 남습니다.</p>
+                <table class="table table-sm align-middle mb-2">
+                    <thead><tr><th>전표</th><th>유형</th><th>자산</th><th class="text-end">증감</th></tr></thead>
+                    <tbody>
+                    <tr th:each="e : ${recentLedger}"
+                        th:classappend="${orderId != null and e.orderId == orderId} ? 'table-warning'">
+                        <td>
+                            <span th:text="|#${e.txId}|"></span>
+                            <div class="text-muted small" th:text="${e.businessDate}"></div>
+                        </td>
+                        <td th:switch="${e.entryType.name()}">
+                            <span th:case="'DEPOSIT'">입금</span>
+                            <span th:case="'WITHDRAW'">출금</span>
+                            <span th:case="'BUY'" class="text-danger">매수</span>
+                            <span th:case="'SELL'" class="text-primary">매도</span>
+                            <span th:case="'ADJUST'">보정</span>
+                            <span th:case="*" th:text="${e.entryType}"></span>
+                        </td>
+                        <td th:text="${e.assetCode == 'KRW'} ? '예수금' : ${stockNames[e.assetCode]}"></td>
+                        <td class="text-end text-nowrap fw-semibold"
+                            th:text="|${(e.amount > 0 ? '+' : '') + #numbers.formatInteger(e.amount, 1, 'COMMA')}${e.assetCode == 'KRW' ? '원' : '주'}|"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(recentLedger)}">
+                        <td colspan="4" class="text-center text-muted">아직 기록이 없습니다. <a href="/account">입금</a>하면 첫 줄이 생깁니다.</td>
+                    </tr>
+                    </tbody>
+                </table>
+                <p class="text-muted small mb-0">
+                    최근 10줄입니다. 방금 체결한 주문은 노란색으로 표시됩니다. 원장은 수정하거나 지울 수 없습니다.
+                    <a href="/account/history">전체 거래내역</a>
+                </p>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>
