@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import kr.ac.hufs.ledgerlab.batch.AdjustService;
 import kr.ac.hufs.ledgerlab.batch.CloseMapper;
 import kr.ac.hufs.ledgerlab.batch.CloseResult;
 import kr.ac.hufs.ledgerlab.batch.CloseService;
@@ -43,11 +44,12 @@ public class AdminController {
 	private final AccountMapper accountMapper;
 	private final BusinessDateService businessDateService;
 	private final PriceService priceService;
+	private final AdjustService adjustService;
 
 	public AdminController(CloseService closeService, ReconService reconService,
 			FaultInjectionService faultInjectionService, CloseMapper closeMapper, ReconMapper reconMapper,
 			AccountMapper accountMapper, BusinessDateService businessDateService,
-			PriceService priceService) {
+			PriceService priceService, AdjustService adjustService) {
 		this.closeService = closeService;
 		this.reconService = reconService;
 		this.faultInjectionService = faultInjectionService;
@@ -56,6 +58,7 @@ public class AdminController {
 		this.accountMapper = accountMapper;
 		this.businessDateService = businessDateService;
 		this.priceService = priceService;
+		this.adjustService = adjustService;
 	}
 
 	/** 대시보드: 현재 영업일, 마지막 마감일, 계좌 수, 최근 검산 결과, 마감·검산 이력 */
@@ -128,20 +131,36 @@ public class AdminController {
 	public String reconTrace(@RequestParam String accountNo, @RequestParam String asset, Model model,
 							 RedirectAttributes ra) {
 		Account account = accountMapper.findByAccountNo(accountNo);
-		if (account == null) {
+		if (account == null || !adjustService.isValidAsset(asset)) {
 			ra.addFlashAttribute("error", ErrorCode.INVALID_INPUT.name());
 			return "redirect:/admin";
 		}
 		List<ReconTrace> traces = reconMapper.findDailyTrace(account.getAccountId(), asset);
-		ReconTrace firstBreak = traces.stream().filter(ReconTrace::isBroken).findFirst().orElse(null);
+		ReconTrace firstBreak = ReconTrace.findOpenBreak(traces);
 
 		model.addAttribute("account", account);
 		model.addAttribute("asset", asset);
 		model.addAttribute("traces", traces);
 		model.addAttribute("firstBreak", firstBreak);
+		model.addAttribute("currentGap", adjustService.currentGap(account, asset));
 		model.addAttribute("entries", firstBreak == null ? List.of()
 				: reconMapper.findDayEntries(account.getAccountId(), asset, firstBreak.getBusinessDate()));
 		return "admin/recon-trace";
+	}
+
+	/** 보정 전표 등록. amount는 화면에 표시된 차이로, 그사이 값이 바뀌었으면 거절합니다. */
+	@PostMapping("/adjust")
+	public String adjust(@RequestParam String accountNo, @RequestParam String asset, @RequestParam long amount,
+			@RequestParam String memo, RedirectAttributes ra) {
+		try {
+			long txId = adjustService.adjust(accountNo, asset, amount, memo);
+			ra.addFlashAttribute("message", String.format("보정 전표 #%d를 등록했습니다. 다음 마감 후 검산부터 일치합니다.", txId));
+		} catch (BusinessException e) {
+			ra.addFlashAttribute("error", e.getErrorCode().name());
+		}
+		ra.addAttribute("accountNo", accountNo);
+		ra.addAttribute("asset", asset);
+		return "redirect:/admin/recon/trace";
 	}
 
 	/** 시연용 장애 주입: 원장 없이 예수금만 바꿉니다. */
