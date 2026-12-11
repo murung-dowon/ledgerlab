@@ -1,6 +1,7 @@
 package kr.ac.hufs.ledgerlab.batch;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 원인 추적 한 줄: 계좌·자산 하나를 마감일 하루 단위로 다시 맞춰 본 결과.
@@ -21,6 +22,24 @@ public class ReconTrace {
     /** 그날 새로 생긴 차이가 있는지 */
     public boolean isBroken() {
         return dayDiff != 0;
+    }
+
+    /**
+     * 지금 남아 있는 차이가 시작된 날. 마지막 마감일에 누적 차이가 없으면 null입니다.
+     * 과거에 어긋났다가 보정된 날은 건너뜁니다.
+     *
+     * @param traces 오래된 날부터 정렬된 추적 결과
+     */
+    public static ReconTrace findOpenBreak(List<ReconTrace> traces) {
+        ReconTrace open = null;
+        for (ReconTrace trace : traces) {
+            if (trace.cumulativeDiff == 0) {
+                open = null;
+            } else if (open == null) {
+                open = trace;
+            }
+        }
+        return open;
     }
 
     public LocalDate getBusinessDate() {

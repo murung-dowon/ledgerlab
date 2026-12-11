@@ -38,7 +38,7 @@ public class LedgerService {
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public long record(long accountId, EntryType entryType, Posting... postings) {
-		return insert(accountId, entryType, null, postings);
+		return insert(accountId, entryType, null, null, postings);
 	}
 
 	/**
@@ -49,7 +49,18 @@ public class LedgerService {
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public long recordOrder(long accountId, EntryType entryType, long orderId, Posting... postings) {
-		return insert(accountId, entryType, orderId, postings);
+		return insert(accountId, entryType, orderId, null, postings);
+	}
+
+	/**
+	 * 보정 전표를 기록합니다. 운영 잔고는 바꾸지 않고 원장에 빠진 만큼만 추가합니다.
+	 *
+	 * @param memo 보정 사유
+	 * @return 전표 묶음 번호(tx_id)
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public long recordAdjust(long accountId, Posting posting, String memo) {
+		return insert(accountId, EntryType.ADJUST, null, memo, posting);
 	}
 
 	public List<LedgerEntry> findRecent(long accountId, int limit) {
@@ -57,7 +68,7 @@ public class LedgerService {
 	}
 
 	/** 거래 하나를 전표 여러 줄로 기록합니다. 모든 줄은 같은 tx_id와 현재 영업일을 가집니다. */
-	private long insert(long accountId, EntryType entryType, Long orderId, Posting... postings) {
+	private long insert(long accountId, EntryType entryType, Long orderId, String memo, Posting... postings) {
 		if (postings.length == 0) {
 			throw new IllegalArgumentException("at least one posting is required");
 		}
@@ -74,6 +85,7 @@ public class LedgerService {
 			entry.setAssetCode(posting.assetCode());
 			entry.setAmount(posting.amount());
 			entry.setOrderId(orderId);
+			entry.setMemo(memo);
 			ledgerMapper.insert(entry);
 		}
 		return txId;

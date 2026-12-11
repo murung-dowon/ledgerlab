@@ -17,7 +17,7 @@ import kr.ac.hufs.ledgerlab.ledger.MemberService;
 import kr.ac.hufs.ledgerlab.ledger.SessionConst;
 
 /**
- * 모든 화면에 공통 메뉴(홈 / 종목 · 주문 / 내 계좌)가 붙는지 확인합니다.
+ * 모든 화면에 공통 메뉴(홈 / 거래 / 종목 / 내 계좌)가 붙는지 확인합니다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -43,7 +43,7 @@ class NavigationTest {
 		LoginMember admin = memberService.login("admin", "admin1234");
 		session.setAttribute(SessionConst.LOGIN_MEMBER, admin);
 
-		for (String url : new String[] { "/", "/stocks", "/stocks/005930", "/account" }) {
+		for (String url : new String[] { "/", "/trade", "/stocks", "/stocks/005930", "/account" }) {
 			mockMvc.perform(get(url).session(session))
 					.andExpect(status().isOk())
 					.andExpect(content().string(containsString("href=\"/account\"")))

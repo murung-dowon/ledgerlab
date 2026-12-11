@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,8 +41,13 @@ class OrderControllerTest {
 
 	MockHttpSession session;
 
+	@Autowired
+	JdbcTemplate jdbcTemplate;
+
 	@BeforeEach
 	void setUp() {
+		// 로컬 DB에서 가격을 갱신했어도 결과가 같도록 시드 가격으로 맞춥니다 (롤백됨)
+		jdbcTemplate.update("UPDATE stock SET price = 70000 WHERE stock_code = '005930'");
 		memberService.signup("web-test", "password123", "테스트");
 		LoginMember me = memberService.login("web-test", "password123");
 		cashService.deposit(me.accountId(), 100_000);
@@ -60,18 +66,18 @@ class OrderControllerTest {
 	}
 
 	@Test
-	void 매수하면_종목_상세로_돌아가_체결_메시지를_보여준다() throws Exception {
+	void 매수하면_거래_화면으로_돌아가_체결_메시지를_보여준다() throws Exception {
 		mockMvc.perform(post("/orders").session(session)
 						.param("stockCode", "005930").param("side", "BUY").param("quantity", "1"))
-				.andExpect(redirectedUrl("/stocks/005930"))
-				.andExpect(flash().attributeExists("message"));
+				.andExpect(redirectedUrl("/trade"))
+				.andExpect(flash().attributeExists("message", "orderId"));
 	}
 
 	@Test
 	void 예수금이_부족하면_오류_코드를_담아_돌아간다() throws Exception {
 		mockMvc.perform(post("/orders").session(session)
 						.param("stockCode", "005930").param("side", "BUY").param("quantity", "2"))
-				.andExpect(redirectedUrl("/stocks/005930"))
+				.andExpect(redirectedUrl("/trade"))
 				.andExpect(flash().attribute("error", "INSUFFICIENT_CASH"));
 	}
 
@@ -79,7 +85,7 @@ class OrderControllerTest {
 	void 수량이_없으면_INVALID_INPUT() throws Exception {
 		mockMvc.perform(post("/orders").session(session)
 						.param("stockCode", "005930").param("side", "SELL"))
-				.andExpect(redirectedUrl("/stocks/005930"))
+				.andExpect(redirectedUrl("/trade"))
 				.andExpect(flash().attribute("error", "INVALID_INPUT"));
 	}
 

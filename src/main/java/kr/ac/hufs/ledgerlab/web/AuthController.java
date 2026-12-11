@@ -72,7 +72,7 @@ public class AuthController {
             old.invalidate();
         }
         request.getSession(true).setAttribute(SessionConst.LOGIN_MEMBER, login);
-        return "redirect:/";
+        return "ADMIN".equals(login.role()) ? "redirect:/admin" : "redirect:/trade";
     }
 
     /**
