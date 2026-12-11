@@ -3,6 +3,8 @@ package kr.ac.hufs.ledgerlab.web;
 import java.time.LocalDate;
 import java.util.List;
 
+import kr.ac.hufs.ledgerlab.batch.*;
+import kr.ac.hufs.ledgerlab.ledger.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -11,18 +13,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
-import kr.ac.hufs.ledgerlab.batch.CloseMapper;
-import kr.ac.hufs.ledgerlab.batch.CloseResult;
-import kr.ac.hufs.ledgerlab.batch.CloseService;
-import kr.ac.hufs.ledgerlab.batch.FaultInjectionService;
-import kr.ac.hufs.ledgerlab.batch.ReconMapper;
-import kr.ac.hufs.ledgerlab.batch.ReconResult;
-import kr.ac.hufs.ledgerlab.batch.ReconService;
-import kr.ac.hufs.ledgerlab.batch.ReconSummary;
-import kr.ac.hufs.ledgerlab.ledger.AccountMapper;
-import kr.ac.hufs.ledgerlab.ledger.BusinessDateService;
-import kr.ac.hufs.ledgerlab.ledger.BusinessException;
 
 /**
  * 운영자 화면: 대시보드(마감·검산 버튼), 검산 결과·불일치 상세. /admin/**은 LoginInterceptor가 ADMIN만 통과시킵니다.
@@ -103,6 +93,27 @@ public class AdminController {
 		model.addAttribute("results", results);
 		model.addAttribute("all", all);
 		return "admin/recon";
+	}
+
+	/** 원인 추적: 불일치 계좌·자산을 마감일별로 다시 맞춰 보고, 처음 어긋난 날의 원장 기록을 보여 줍니다. */
+	@GetMapping("/recon/trace")
+	public String reconTrace(@RequestParam String accountNo, @RequestParam String asset, Model model,
+							 RedirectAttributes ra) {
+		Account account = accountMapper.findByAccountNo(accountNo);
+		if (account == null) {
+			ra.addFlashAttribute("error", ErrorCode.INVALID_INPUT.name());
+			return "redirect:/admin";
+		}
+		List<ReconTrace> traces = reconMapper.findDailyTrace(account.getAccountId(), asset);
+		ReconTrace firstBreak = traces.stream().filter(ReconTrace::isBroken).findFirst().orElse(null);
+
+		model.addAttribute("account", account);
+		model.addAttribute("asset", asset);
+		model.addAttribute("traces", traces);
+		model.addAttribute("firstBreak", firstBreak);
+		model.addAttribute("entries", firstBreak == null ? List.of()
+				: reconMapper.findDayEntries(account.getAccountId(), asset, firstBreak.getBusinessDate()));
+		return "admin/recon-trace";
 	}
 
 	/** 시연용 장애 주입: 원장 없이 예수금만 바꿉니다. */

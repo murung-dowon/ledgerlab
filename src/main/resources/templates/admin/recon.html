@@ -36,7 +36,7 @@
         <thead>
         <tr>
             <th>계좌번호</th><th>회원</th><th>자산</th>
-            <th class="text-end">원장 합계</th><th class="text-end">확정 잔고</th><th class="text-end">차액</th><th class="text-center">결과</th>
+            <th class="text-end">원장 합계</th><th class="text-end">확정 잔고</th><th class="text-end">차액</th><th class="text-center">결과</th><th></th>
         </tr>
         </thead>
         <tbody>
@@ -51,9 +51,13 @@
                 <span th:if="${r.matched}" class="badge text-bg-success">일치</span>
                 <span th:unless="${r.matched}" class="badge text-bg-danger">불일치</span>
             </td>
+            <td class="text-end">
+                <a th:unless="${r.matched}" class="small"
+                   th:href="@{/admin/recon/trace(accountNo=${r.accountNo}, asset=${r.assetCode})}">원인 추적 →</a>
+            </td>
         </tr>
         <tr th:if="${#lists.isEmpty(results)}">
-            <td colspan="7" class="text-center text-muted">불일치 계좌가 없습니다.</td>
+            <td colspan="8" class="text-center text-muted">불일치 계좌가 없습니다.</td>
         </tr>
         </tbody>
     </table>
