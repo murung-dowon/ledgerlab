@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import kr.ac.hufs.ledgerlab.ledger.LedgerEntry;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -26,5 +27,12 @@ public interface ReconMapper {
 
 	/** 실행 1회의 결과 행. 불일치가 먼저 오고, 계좌번호·자산 순 */
 	List<ReconResult> findResults(@Param("runAt") LocalDateTime runAt, @Param("mismatchedOnly") boolean mismatchedOnly);
+
+	/** 원인 추적: 계좌·자산 하나를 마감일별로 다시 맞춰 본 결과 (오래된 날부터) */
+	List<ReconTrace> findDailyTrace(@Param("accountId") long accountId, @Param("assetCode") String assetCode);
+
+	/** 원인 추적: 그날의 계좌·자산 원장 기록 */
+	List<LedgerEntry> findDayEntries(@Param("accountId") long accountId, @Param("assetCode") String assetCode,
+									 @Param("businessDate") LocalDate businessDate);
 
 }
