@@ -8,13 +8,23 @@
 <body class="container py-4" style="max-width: 880px;"
       th:with="unit=${asset == 'KRW'} ? '원' : '주'">
 <nav th:replace="~{fragments/nav :: nav('admin')}"></nav>
-<p><a href="javascript:history.back()">← 검산 결과</a></p>
+<p><a href="/admin/recon">← 최근 검산 결과</a></p>
 
 <h1 class="h4 mb-1" th:text="|원인 추적 · ${account.accountNo} ${asset}|">원인 추적</h1>
 <p class="text-muted small">마감일마다 "전날 확정 잔고 + 그날 원장 증감 = 그날 확정 잔고"인지 다시 맞춰 봅니다.</p>
 
-<div class="alert alert-success" th:unless="${firstBreak}">
-    <strong>모든 마감일에서 일치</strong> · 원장으로 설명되지 않는 잔고 변동이 없습니다.
+<div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+<div th:if="${error}" class="alert alert-danger" th:switch="${error}">
+    <span th:case="'ADJUST_AMOUNT_CHANGED'">그사이 차이 금액이 바뀌었거나 이미 보정했습니다. 아래 값을 다시 확인해 주세요.</span>
+    <span th:case="'INVALID_INPUT'">보정 사유를 200자 이내로 입력해 주세요.</span>
+    <span th:case="*" th:text="${error}"></span>
+</div>
+
+<div class="alert alert-secondary" th:if="${#lists.isEmpty(traces)}">
+    마감된 날에 이 자산의 잔고나 거래가 없어 대조할 내용이 없습니다.
+</div>
+<div class="alert alert-success" th:if="${firstBreak == null and !#lists.isEmpty(traces)}">
+    <strong>마지막 마감일 기준 일치</strong> · 원장으로 설명되지 않는 잔고가 남아 있지 않습니다.
 </div>
 <div class="alert alert-danger" th:if="${firstBreak}">
     <strong th:text="|처음 어긋난 날: ${firstBreak.businessDate}|"></strong><br>
@@ -23,6 +33,27 @@
           th:text="|실제 잔고 변동 ${(actual > 0 ? '+' : '') + #numbers.formatInteger(actual, 1, 'COMMA')}${unit}|"></span>
     → 원장으로 설명되지 않는
     <strong th:text="|${(firstBreak.dayDiff > 0 ? '+' : '') + #numbers.formatInteger(firstBreak.dayDiff, 1, 'COMMA')}${unit}|"></strong>
+</div>
+
+<div class="card border-warning mb-4" th:if="${currentGap != 0}"
+     th:with="gap=|${(currentGap > 0 ? '+' : '') + #numbers.formatInteger(currentGap, 1, 'COMMA')}${unit}|">
+    <div class="card-body">
+        <h2 class="h6">보정 전표 등록</h2>
+        <p class="small text-muted">
+            현재 잔고와 원장 합계의 차이는 <strong th:text="${gap}"></strong>입니다.
+            현재 잔고가 실제로 맞는지 먼저 확인한 뒤 등록하세요. 잔고와 기존 원장은 그대로 두고, 빠진 만큼을 새 전표로 추가합니다.
+        </p>
+        <form method="post" action="/admin/adjust" class="input-group">
+            <input type="hidden" name="accountNo" th:value="${account.accountNo}">
+            <input type="hidden" name="asset" th:value="${asset}">
+            <input type="hidden" name="amount" th:value="${currentGap}">
+            <input name="memo" class="form-control" placeholder="보정 사유 (예: 입금 전표 누락 확인)" maxlength="200" required>
+            <button class="btn btn-warning" th:text="|${gap} 보정|">보정</button>
+        </form>
+    </div>
+</div>
+<div class="alert alert-info" th:if="${currentGap == 0 and firstBreak != null}">
+    현재 잔고와 원장 합계는 같습니다. 다음 마감 후 검산부터 일치로 표시됩니다.
 </div>
 
 <h2 class="h6">마감일별 대조</h2>
@@ -38,7 +69,7 @@
     </tr>
     </thead>
     <tbody>
-    <tr th:each="t : ${traces}" th:classappend="${t.broken} ? 'table-danger fw-semibold'">
+    <tr th:each="t : ${traces}" th:classappend="${t.broken} ? (${t.cumulativeDiff == 0} ? 'table-success' : 'table-danger fw-semibold')">
         <td th:text="${t.businessDate}"></td>
         <td class="text-end" th:text="${#numbers.formatInteger(t.prevSnapshotQty, 1, 'COMMA')}"></td>
         <td class="text-end">
@@ -63,7 +94,17 @@
         <tbody>
         <tr th:each="e : ${entries}">
             <td th:text="|#${e.txId}|"></td>
-            <td th:text="${e.entryType}"></td>
+            <td>
+                <th:block th:switch="${e.entryType.name()}">
+                    <span th:case="'DEPOSIT'">입금</span>
+                    <span th:case="'WITHDRAW'">출금</span>
+                    <span th:case="'BUY'">매수</span>
+                    <span th:case="'SELL'">매도</span>
+                    <span th:case="'ADJUST'">보정</span>
+                    <span th:case="*" th:text="${e.entryType}"></span>
+                </th:block>
+                <span class="text-muted small" th:if="${e.memo}" th:text="|(${e.memo})|"></span>
+            </td>
             <td class="text-end" th:text="${(e.amount > 0 ? '+' : '') + #numbers.formatInteger(e.amount, 1, 'COMMA')}"></td>
             <td th:text="${e.orderId != null} ? |#${e.orderId}| : '-'"></td>
             <td class="text-muted" th:text="${#temporals.format(e.createdAt, 'yyyy-MM-dd HH:mm:ss')}"></td>
@@ -75,6 +116,6 @@
     </table>
 </th:block>
 
-<p class="text-muted small" th:text="|단위: ${unit}. 일별 차이 = 확정 잔고 − (전날 확정 잔고 + 원장 증감). 누적 차이는 검산 결과의 차액과 같습니다.|"></p>
+<p class="text-muted small" th:text="|단위: ${unit}. 일별 차이 = 확정 잔고 − (전날 확정 잔고 + 원장 증감). 보정한 날은 반대 부호의 일별 차이가 생기고 누적 차이가 0이 됩니다. 누적 차이는 검산 결과의 차액과 같습니다.|"></p>
 </body>
 </html>

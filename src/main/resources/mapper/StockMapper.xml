@@ -14,4 +14,12 @@
 		WHERE stock_code = #{stockCode}
 	</select>
 
+	<!-- random()은 행마다 새로 계산됩니다. 100원 단위로 반올림하고, 최저 가격은 100원입니다 -->
+	<update id="refreshPrices">
+		UPDATE stock
+		SET price      = GREATEST(100, ROUND((price * (0.95 + random() * 0.1))::numeric, -2)),
+		    price_date = #{businessDate}
+		WHERE price_date &lt; #{businessDate}
+	</update>
+
 </mapper>

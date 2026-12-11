@@ -100,11 +100,11 @@ class LedgerServiceTest {
 	@Test
 	void 영업일은_마지막_마감일_다음날이다() {
 		LocalDate initial = businessDateService.current();
-		assertThat(businessDateService.lastClosed()).isNull();
 
 		jdbcTemplate.update("INSERT INTO daily_balance (business_date, account_id, asset_code, quantity) VALUES (?, ?, 'KRW', 0)",
 				initial, accountId);
 
+		assertThat(businessDateService.lastClosed()).isEqualTo(initial);
 		assertThat(businessDateService.current()).isEqualTo(initial.plusDays(1));
 	}
 
