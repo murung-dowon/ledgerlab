@@ -67,11 +67,18 @@ public class LedgerService {
 		return ledgerMapper.findRecentByAccount(accountId, limit);
 	}
 
-	/** 거래 하나를 전표 여러 줄로 기록합니다. 모든 줄은 같은 tx_id와 현재 영업일을 가집니다. */
+	/**
+	 * 거래 하나를 전표 여러 줄로 기록합니다. 모든 줄은 같은 tx_id와 현재 영업일을 가집니다.
+	 * 각 줄은 바로 앞 전표의 row_hash를 prev_hash로 받아 해시 체인을 잇습니다.
+	 */
 	private long insert(long accountId, EntryType entryType, Long orderId, String memo, Posting... postings) {
 		if (postings.length == 0) {
 			throw new IllegalArgumentException("at least one posting is required");
 		}
+
+		ledgerMapper.lockChain();
+		ChainHead head = ledgerMapper.findChainHead();
+		String prevHash = head == null ? LedgerHasher.GENESIS : head.rowHash();
 
 		long txId = ledgerMapper.nextTxId();
 		LocalDate businessDate = businessDateService.current();
@@ -86,7 +93,11 @@ public class LedgerService {
 			entry.setAmount(posting.amount());
 			entry.setOrderId(orderId);
 			entry.setMemo(memo);
+			entry.setLedgerId(ledgerMapper.nextLedgerId());
+			entry.setPrevHash(prevHash);
+			entry.setRowHash(LedgerHasher.hash(entry));
 			ledgerMapper.insert(entry);
+			prevHash = entry.getRowHash();
 		}
 		return txId;
 	}

@@ -35,3 +35,7 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### LedgerLab ###
+# 마감 앵커 파일 (실행 중 생성)
+anchors/

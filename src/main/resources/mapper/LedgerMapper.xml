@@ -4,18 +4,47 @@
 
 	<sql id="columns">
 		ledger_id, tx_id, account_id, business_date, entry_type, asset_code, amount,
-		order_id, reversal_of, memo, created_at
+		order_id, reversal_of, memo, prev_hash, row_hash, created_at
 	</sql>
+
+	<!-- 고정 키 72401 = 원장 해시 체인. 다른 advisory lock과 겹치지 않는 임의의 값입니다 -->
+	<update id="lockChain">
+		SELECT pg_advisory_xact_lock(72401)
+	</update>
+
+	<resultMap id="chainHead" type="kr.ac.hufs.ledgerlab.ledger.ChainHead">
+		<constructor>
+			<arg column="ledger_id" javaType="_long"/>
+			<arg column="row_hash" javaType="string"/>
+		</constructor>
+	</resultMap>
+
+	<select id="findChainHead" resultMap="chainHead">
+		SELECT ledger_id, row_hash
+		FROM ledger
+		ORDER BY ledger_id DESC
+		LIMIT 1
+	</select>
+
+	<select id="nextLedgerId" resultType="long">
+		SELECT nextval(pg_get_serial_sequence('ledger', 'ledger_id'))
+	</select>
+
+	<select id="findAllForChain" resultType="kr.ac.hufs.ledgerlab.ledger.LedgerEntry">
+		SELECT <include refid="columns"/>
+		FROM ledger
+		ORDER BY ledger_id
+	</select>
 
 	<select id="nextTxId" resultType="long">
 		SELECT nextval('ledger_tx_seq')
 	</select>
 
-	<insert id="insert" useGeneratedKeys="true" keyProperty="ledgerId" keyColumn="ledger_id">
-		INSERT INTO ledger (tx_id, account_id, business_date, entry_type, asset_code, amount,
-		                    order_id, reversal_of, memo)
-		VALUES (#{txId}, #{accountId}, #{businessDate}, #{entryType}, #{assetCode}, #{amount},
-		        #{orderId}, #{reversalOf}, #{memo})
+	<insert id="insert">
+		INSERT INTO ledger (ledger_id, tx_id, account_id, business_date, entry_type, asset_code, amount,
+		                    order_id, reversal_of, memo, prev_hash, row_hash)
+		VALUES (#{ledgerId}, #{txId}, #{accountId}, #{businessDate}, #{entryType}, #{assetCode}, #{amount},
+		        #{orderId}, #{reversalOf}, #{memo}, #{prevHash}, #{rowHash})
 	</insert>
 
 	<select id="findByTxId" resultType="kr.ac.hufs.ledgerlab.ledger.LedgerEntry">

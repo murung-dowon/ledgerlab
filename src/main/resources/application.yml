@@ -3,8 +3,9 @@ spring:
     name: ledgerlab
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ledgerlab}
-    username: ${DB_USER:ledgerlab}
-    password: ${DB_PASSWORD:ledgerlab}
+    # 애플리케이션 전용 계정 (db/03_roles.sql). 원장은 INSERT·SELECT만 가능하고 트리거를 끌 수 없습니다
+    username: ${DB_USER:ledgerlab_app}
+    password: ${DB_PASSWORD:ledgerlab_app}
 
 server:
   servlet:
@@ -23,6 +24,9 @@ mybatis:
     local-cache-scope: statement
 
 ledgerlab:
+  anchor:
+    # 마감 앵커 파일. 일마감 때마다 해시 체인 끝을 한 줄씩 덧붙입니다. DB 관리자가 손댈 수 없는 곳에 둘수록 의미가 큽니다
+    file: ${ANCHOR_FILE:anchors/ledger-anchors.tsv}
   # 마감 이력이 없을 때 사용하는 첫 영업일
   initial-business-date: 2026-10-12
   demo:

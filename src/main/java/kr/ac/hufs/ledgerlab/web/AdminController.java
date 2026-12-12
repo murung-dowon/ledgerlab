@@ -22,6 +22,7 @@ import kr.ac.hufs.ledgerlab.batch.ReconResult;
 import kr.ac.hufs.ledgerlab.batch.ReconService;
 import kr.ac.hufs.ledgerlab.batch.ReconSummary;
 import kr.ac.hufs.ledgerlab.batch.ReconTrace;
+import kr.ac.hufs.ledgerlab.integrity.IntegrityService;
 import kr.ac.hufs.ledgerlab.ledger.Account;
 import kr.ac.hufs.ledgerlab.ledger.AccountMapper;
 import kr.ac.hufs.ledgerlab.ledger.BusinessDateService;
@@ -45,11 +46,12 @@ public class AdminController {
 	private final BusinessDateService businessDateService;
 	private final PriceService priceService;
 	private final AdjustService adjustService;
+	private final IntegrityService integrityService;
 
 	public AdminController(CloseService closeService, ReconService reconService,
 			FaultInjectionService faultInjectionService, CloseMapper closeMapper, ReconMapper reconMapper,
 			AccountMapper accountMapper, BusinessDateService businessDateService,
-			PriceService priceService, AdjustService adjustService) {
+			PriceService priceService, AdjustService adjustService, IntegrityService integrityService) {
 		this.closeService = closeService;
 		this.reconService = reconService;
 		this.faultInjectionService = faultInjectionService;
@@ -59,6 +61,7 @@ public class AdminController {
 		this.businessDateService = businessDateService;
 		this.priceService = priceService;
 		this.adjustService = adjustService;
+		this.integrityService = integrityService;
 	}
 
 	/** 대시보드: 현재 영업일, 마지막 마감일, 계좌 수, 최근 검산 결과, 마감·검산 이력 */
@@ -161,6 +164,14 @@ public class AdminController {
 		ra.addAttribute("accountNo", accountNo);
 		ra.addAttribute("asset", asset);
 		return "redirect:/admin/recon/trace";
+	}
+
+	/** 원장 무결성 검증: 해시 체인을 처음부터 다시 계산하고 마감 앵커와 대조합니다. 조회만 합니다. */
+	@GetMapping("/integrity")
+	public String integrity(Model model) {
+		model.addAttribute("report", integrityService.verify());
+		model.addAttribute("anchorFile", integrityService.anchorFile());
+		return "admin/integrity";
 	}
 
 	/** 시연용 장애 주입: 원장 없이 예수금만 바꿉니다. */
