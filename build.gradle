@@ -33,4 +33,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 테스트는 데이터를 직접 바꿔 장애를 흉내 내야 해서 테이블 소유자 계정으로 접속합니다.
+	// 애플리케이션 계정의 권한은 DbRoleTest가 따로 접속해 확인합니다.
+	environment 'DB_USER', System.getenv('TEST_DB_USER') ?: 'ledgerlab'
+	environment 'DB_PASSWORD', System.getenv('TEST_DB_PASSWORD') ?: 'ledgerlab'
+	environment 'ANCHOR_FILE', layout.buildDirectory.file('test-anchors/ledger-anchors.tsv').get().asFile.path
 }

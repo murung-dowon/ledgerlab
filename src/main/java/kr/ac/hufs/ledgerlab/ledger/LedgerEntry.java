@@ -18,6 +18,8 @@ public class LedgerEntry {
 	private Long orderId;
 	private Long reversalOf;
 	private String memo;
+	private String prevHash;
+	private String rowHash;
 	private LocalDateTime createdAt;
 
 	public Long getLedgerId() {
@@ -98,6 +100,22 @@ public class LedgerEntry {
 
 	public void setMemo(String memo) {
 		this.memo = memo;
+	}
+
+	public String getPrevHash() {
+		return prevHash;
+	}
+
+	public void setPrevHash(String prevHash) {
+		this.prevHash = prevHash;
+	}
+
+	public String getRowHash() {
+		return rowHash;
+	}
+
+	public void setRowHash(String rowHash) {
+		this.rowHash = rowHash;
 	}
 
 	public LocalDateTime getCreatedAt() {

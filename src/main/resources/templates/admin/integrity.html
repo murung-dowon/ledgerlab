@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>원장 무결성 검증 - LedgerLab</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+</head>
+<body class="container py-4" style="max-width: 880px;">
+<nav th:replace="~{fragments/nav :: nav('admin')}"></nav>
+<p><a href="/admin">← 운영자 대시보드</a></p>
+
+<h1 class="h4 mb-1">원장 무결성 검증</h1>
+<p class="text-muted small">
+    전표 <span th:text="${report.checkedRows()}"></span>건의 해시 체인을 다시 계산하고,
+    마감 앵커 <span th:text="${report.anchorChecks().size()}"></span>건과 대조했습니다.
+</p>
+
+<div class="alert alert-success" th:if="${report.ok}">
+    <strong>이상 없음</strong> · 모든 전표가 기록 당시 그대로이고, 마감 때 남긴 앵커와도 일치합니다.
+</div>
+<div class="alert alert-danger" th:unless="${report.ok}">
+    <strong>원장 변조 탐지</strong> · 원장이 기록 당시와 다릅니다. 앱 경로로는 원장을 고칠 수 없으므로 DB에 직접 접근한 변경입니다.
+</div>
+
+<h2 class="h6 mt-4">1. 해시 체인</h2>
+<p class="small text-muted mb-2">
+    전표마다 앞 전표의 해시를 이어 붙여 저장합니다. 한 줄만 바뀌거나 지워져도 그 지점부터 체인이 끊어집니다.
+</p>
+<div class="border rounded p-3 mb-3" th:classappend="${report.chainOk} ? 'border-success' : 'border-danger border-2'">
+    <div th:if="${report.chainOk}" class="text-success fw-semibold">체인 정상</div>
+    <th:block th:unless="${report.chainOk}">
+        <div class="text-danger fw-semibold"
+             th:text="|전표 #${report.firstBreak().ledgerId}에서 체인이 처음 끊어졌습니다|"></div>
+        <div class="small mt-1" th:text="${report.breakReason()}"></div>
+        <table class="table table-sm mt-2 mb-0 small">
+            <tbody>
+            <tr><th style="width: 140px">전표 묶음</th><td th:text="${report.firstBreak().txId}"></td></tr>
+            <tr><th>영업일</th><td th:text="${report.firstBreak().businessDate}"></td></tr>
+            <tr><th>유형 · 자산</th><td th:text="|${report.firstBreak().entryType} · ${report.firstBreak().assetCode}|"></td></tr>
+            <tr><th>현재 금액</th><td th:text="${#numbers.formatInteger(report.firstBreak().amount, 1, 'COMMA')}"></td></tr>
+            <tr><th>저장된 row_hash</th><td class="font-monospace text-break" th:text="${report.firstBreak().rowHash}"></td></tr>
+            </tbody>
+        </table>
+    </th:block>
+</div>
+
+<h2 class="h6 mt-4">2. 마감 앵커</h2>
+<p class="small text-muted mb-2">
+    마감할 때마다 체인 끝(마지막 전표 번호와 해시)을 DB 밖 파일에 남깁니다. DB 관리자가 원장을 고친 뒤 체인 전체를 다시 계산해도 이 값과는 달라집니다.
+    <br>앵커 파일: <code th:text="${anchorFile}"></code>
+</p>
+<div class="alert alert-warning small" th:unless="${#lists.isEmpty(report.unanchoredDates())}">
+    앵커가 없는 마감일: <span th:text="${#strings.listJoin(report.unanchoredDates(), ', ')}"></span>.
+    이날까지의 원장은 체인 재계산을 탐지할 수 없습니다.
+</div>
+<table class="table table-sm align-middle">
+    <thead>
+    <tr><th>마감일</th><th class="text-end">마지막 전표</th><th>앵커 해시</th><th>현재 해시</th><th class="text-center">결과</th></tr>
+    </thead>
+    <tbody>
+    <tr th:each="c : ${report.anchorChecks()}" th:classappend="${c.ok()} ? '' : 'table-danger'">
+        <td th:text="${c.anchor().businessDate()}"></td>
+        <td class="text-end" th:text="${c.anchor().ledgerId()}"></td>
+        <td class="font-monospace small" th:text="${#strings.substring(c.anchor().rowHash(), 0, 12)} + '…'"></td>
+        <td class="font-monospace small"
+            th:text="${c.actualHash() != null} ? ${#strings.substring(c.actualHash(), 0, 12)} + '…' : '(전표 없음)'"></td>
+        <td class="text-center">
+            <span th:if="${c.ok()}" class="badge text-bg-success">일치</span>
+            <span th:unless="${c.ok()}" class="badge text-bg-danger">불일치</span>
+        </td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(report.anchorChecks())}">
+        <td colspan="5" class="text-center text-muted">앵커가 없습니다. 일마감을 실행하면 생깁니다.</td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>
