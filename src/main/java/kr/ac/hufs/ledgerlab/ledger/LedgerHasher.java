@@ -15,7 +15,7 @@ import java.util.HexFormat;
  *
  * 각 필드는 "글자 수:값;"으로 이어 붙이고, null은 "~;"로 씁니다. 글자 수를 붙이는 이유는 memo에
  * 구분자가 들어가도 필드 경계가 바뀌지 않게 하기 위해서입니다. 결과는 소문자 16진수 64자입니다.
- * 같은 규칙을 SQL로 옮긴 식이 demo/attack-4-rehash.sql에 있습니다.
+ * 같은 규칙을 SQL로 옮긴 식이 demo/attack-3-dba-rehash.sql에 있습니다.
  *
  * created_at은 넣지 않습니다. DB 기본값으로 채워져 애플리케이션이 저장 전에 값을 알 수 없기 때문입니다.
  */
