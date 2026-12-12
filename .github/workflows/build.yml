@@ -30,6 +30,7 @@ jobs:
         run: |
           psql -h localhost -U ledgerlab -d ledgerlab -v ON_ERROR_STOP=1 -f db/01_schema.sql
           psql -h localhost -U ledgerlab -d ledgerlab -v ON_ERROR_STOP=1 -f db/02_seed.sql
+          psql -h localhost -U ledgerlab -d ledgerlab -v ON_ERROR_STOP=1 -f db/03_roles.sql
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
