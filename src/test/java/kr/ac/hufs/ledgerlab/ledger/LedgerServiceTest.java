@@ -89,6 +89,21 @@ class LedgerServiceTest {
 	}
 
 	@Test
+	void 전표는_앞_전표의_해시를_이어받아_체인을_만든다() {
+		long tx1 = ledgerService.record(accountId, EntryType.DEPOSIT, Posting.cash(100_000));
+		long tx2 = ledgerService.record(accountId, EntryType.ADJUST, Posting.cash(-140_000), Posting.stock("005930", 2));
+
+		List<LedgerEntry> entries = new java.util.ArrayList<>(ledgerMapper.findByTxId(tx1));
+		entries.addAll(ledgerMapper.findByTxId(tx2));
+		assertThat(entries).hasSize(3);
+		for (int i = 1; i < entries.size(); i++) {
+			assertThat(entries.get(i).getPrevHash()).isEqualTo(entries.get(i - 1).getRowHash());
+		}
+		assertThat(entries).allSatisfy(e -> assertThat(e.getRowHash()).isEqualTo(LedgerHasher.hash(e)));
+		assertThat(ledgerMapper.findChainHead().rowHash()).isEqualTo(entries.get(2).getRowHash());
+	}
+
+	@Test
 	void 원장은_수정할_수_없다() {
 		long txId = ledgerService.record(accountId, EntryType.DEPOSIT, Posting.cash(1_000));
 

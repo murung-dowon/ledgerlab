@@ -14,15 +14,27 @@ docker compose up -d      # PostgreSQL 기동 + db/*.sql 자동 적용 (최초 1
 스키마를 다시 적용하려면 `docker compose down -v && docker compose up -d` 를 실행합니다.
 운영자 계정: `admin` / `admin1234`
 
+DB 계정은 두 개입니다.
+
+| 계정 | 용도 | 권한 |
+|---|---|---|
+| `ledgerlab` | 테이블 소유자 (스키마 적용, 테스트) | 전체 |
+| `ledgerlab_app` | 애플리케이션 접속 (`bootRun` 기본값) | 원장·마감 기록은 추가·조회만, 운영 테이블은 거래에 필요한 만큼 (`db/03_roles.sql`) |
+
+`ledgerlab_app`은 `03_roles.sql`에서 만듭니다. 이 파일이 추가되기 전에 만든 DB 볼륨에는 이 계정이 없으므로 `docker compose down -v`로 한 번 다시 만들어야 합니다.
+`./gradlew test`는 데이터를 직접 바꿔 장애를 흉내 내야 해서 `ledgerlab` 계정으로 접속합니다.
+
 ## 구조
 
 ```
-db/                         01_schema.sql, 02_seed.sql
+db/                         01_schema.sql, 02_seed.sql, 03_roles.sql
+demo/                       공격 시연 SQL (원장 무결성 검증)
 src/main/java/kr/ac/hufs/ledgerlab/
   config/                   공통 설정 (로그인 인터셉터, 비밀번호 인코더)
   web/                      Controller
   ledger/                   회원·계좌·주문·원장 도메인 (Service, Mapper)
   batch/                    일마감·검산
+  integrity/                원장 무결성 검증 (해시 체인, 마감 앵커)
 src/main/resources/
   mapper/                   MyBatis XML
   templates/                Thymeleaf 화면
@@ -79,7 +91,7 @@ public void withdraw(long accountId, long amount) {
 | 보정 전표 | `POST /admin/adjust` | 원장에 빠진 만큼을 `ADJUST` 전표로 추가 (사유 필수) |
 | 가격 갱신 | `POST /admin/prices` | 종목 가격을 현재 영업일 기준으로 변경 |
 
-- 마감은 `account`·`holding`·`daily_balance`를 잠근 상태로 실행합니다. 마감 중 들어온 거래는 마감이 끝난 뒤 다음 영업일로 기록됩니다.
+- 마감은 `account`·`holding`을 잠근 상태로 실행합니다. 마감 중 들어온 거래는 마감이 끝난 뒤 다음 영업일로 기록됩니다.
 - 검산은 불일치를 자동으로 고치지 않습니다. 운영자가 원인을 확인할 수 있도록 결과만 남깁니다.
 - 보정은 운영 잔고와 기존 원장을 바꾸지 않습니다. 현재 영업일 전표로 추가하므로 지난 검산 결과는 남고, 다음 마감 후 검산부터 일치합니다.
 - 화면에서 본 차이와 현재 차이가 다르면 보정을 거절합니다. 버튼을 두 번 눌러도 전표는 한 번만 등록됩니다.
@@ -97,3 +109,35 @@ public void withdraw(long accountId, long amount) {
 이 순서는 `DemoScenarioTest`가 자동으로 검증합니다.
 
 장애 주입은 `ledgerlab.demo.fault-injection: false`로 끕니다.
+
+## 원장 무결성 검증
+
+검산은 운영 잔고가 원장과 맞는지 확인합니다. 원장 자체가 고쳐지면 검산의 기준이 흔들리므로, 원장이 기록 당시 그대로인지는 따로 확인합니다.
+
+| 장치 | 내용 | 막는 공격 |
+|---|---|---|
+| 앱 계정 분리 | 애플리케이션은 `ledgerlab_app`으로 접속. 원장 UPDATE·DELETE·TRUNCATE 권한 없음, 트리거 변경은 소유자만 가능 | 앱 계정 탈취·SQL 인젝션으로 원장 수정 |
+| append-only 트리거 | 소유자 계정도 트리거를 끄지 않으면 원장을 고칠 수 없음 | 실수로 실행한 UPDATE·DELETE |
+| 해시 체인 | 전표마다 `row_hash = SHA-256(전표 내용 + 앞 전표 row_hash)` 저장 (`LedgerHasher`) | 트리거를 끄고 원장 한 줄을 고치거나 지운 경우 탐지 |
+| 마감 앵커 | 일마감 커밋 후 체인 끝(마지막 전표 번호·해시)을 DB 밖 파일에 덧붙임 (`ledgerlab.anchor.file`) | 원장을 고친 뒤 체인 전체를 다시 계산한 경우, 마지막 전표들을 지운 경우 탐지 |
+
+- 운영자 대시보드의 "무결성 검증"(`GET /admin/integrity`)이 체인을 처음부터 다시 계산하고 앵커와 대조합니다. 조회만 합니다.
+- 원장 쓰기는 advisory lock으로 한 줄로 세웁니다. 체인 끝을 읽고 INSERT하는 사이에 다른 거래가 끼어들지 않게 하기 위해서입니다.
+- 앵커 파일은 기본값으로 실행 폴더의 `anchors/`에 생깁니다. 시연용 위치이며, 실제로는 DB 관리자가 손댈 수 없는 곳(별도 서버, 수정 불가 저장소)에 둡니다.
+- 마지막 마감 이후에 쌓인 전표는 다음 마감 전까지 앵커로 보호되지 않습니다.
+
+### 공격 시연 순서
+
+1. 회원으로 입금·매수하고, 운영자로 마감 → 검산 → 무결성 검증을 실행합니다. 모두 통과합니다.
+2. 앱 계정 탈취: `docker exec -i ledgerlab-db psql -U ledgerlab_app -d ledgerlab < demo/attack-1-app-account.sql`
+   - 원장 수정·삭제·트리거 끄기는 모두 거절됩니다.
+   - 예수금 직접 수정만 성공하고, 마감 → 검산에서 불일치로 검출됩니다.
+3. DB 관리자 변조: `docker exec -i ledgerlab-db psql -U ledgerlab -d ledgerlab -1 < demo/attack-2-dba-edit.sql`
+   - 원장·운영 잔고·확정 잔고를 같은 금액만큼 고쳐 검산은 통과합니다.
+   - 무결성 검증에서 고친 전표부터 체인이 끊어진 것으로 검출됩니다.
+4. DB 관리자 체인 재계산: `docker exec -i ledgerlab-db psql -U ledgerlab -d ledgerlab -1 < demo/attack-3-dba-rehash.sql`
+   - 체인은 다시 정상이 됩니다.
+   - 마감 앵커 대조에서 불일치로 검출됩니다.
+
+공격 2·3은 `AttackScenarioTest`가 같은 스크립트로 검증하고, 앱 계정 권한은 `DbRoleTest`가 검증합니다.
+시연 후에는 `docker compose down -v && docker compose up -d`와 앵커 파일 삭제(`rm -rf anchors`)로 처음 상태로 되돌립니다.

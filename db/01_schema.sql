@@ -54,6 +54,7 @@ CREATE TABLE orders (
 CREATE INDEX ix_orders_account ON orders (account_id, created_at DESC);
 
 -- 거래원장 (append-only). 잔고 변동은 전부 여기 한 줄씩 쌓입니다.
+-- 전표마다 앞 전표의 해시를 이어 붙여(해시 체인) 중간 한 줄만 바뀌어도 그 뒤가 전부 어긋나게 합니다.
 -- asset_code: 'KRW'(예수금) 또는 종목코드. amount: 부호 있는 증감(KRW는 원, 종목은 주).
 CREATE SEQUENCE ledger_tx_seq;
 
@@ -68,6 +69,8 @@ CREATE TABLE ledger (
     order_id       BIGINT       REFERENCES orders (order_id),
     reversal_of    BIGINT       UNIQUE REFERENCES ledger (ledger_id),  -- 취소 대상 전표. UNIQUE로 이중 취소 방지
     memo           VARCHAR(200),
+    prev_hash      CHAR(64)     NOT NULL,                  -- 바로 앞 전표의 row_hash (첫 전표는 0 64개)
+    row_hash       CHAR(64)     NOT NULL,                  -- SHA-256(이 전표 내용 + prev_hash). 계산 규칙은 LedgerHasher
     created_at     TIMESTAMP    NOT NULL DEFAULT now()
 );
 CREATE INDEX ix_ledger_account_asset ON ledger (account_id, asset_code, business_date);

@@ -11,7 +11,23 @@ public interface LedgerMapper {
 	/** 한 거래로 생기는 전표 묶음 번호 */
 	long nextTxId();
 
+	/**
+	 * 원장 쓰기를 한 줄로 세웁니다 (트랜잭션 단위 advisory lock). 해시 체인은 앞 전표를 알아야 하므로
+	 * 체인 끝 조회부터 INSERT까지 다른 트랜잭션이 끼어들면 안 됩니다. 커밋·롤백 때 자동으로 풀립니다.
+	 */
+	void lockChain();
+
+	/** 체인 끝 전표. 원장이 비어 있으면 null */
+	ChainHead findChainHead();
+
+	/** 다음 ledger_id. 해시에 ledger_id가 들어가므로 INSERT 전에 받아 둡니다 */
+	long nextLedgerId();
+
+	/** ledgerId·prevHash·rowHash까지 채운 전표를 저장합니다 */
 	int insert(LedgerEntry entry);
+
+	/** 체인 검증용 전체 전표 (ledger_id 순) */
+	List<LedgerEntry> findAllForChain();
 
 	List<LedgerEntry> findByTxId(long txId);
 
